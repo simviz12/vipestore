@@ -24,12 +24,12 @@ export function InfoModal({ type, onClose }: { type: InfoModalType; onClose: () 
         type="button"
         aria-label="Cerrar"
         onClick={onClose}
-        className="vs-fade absolute inset-0 w-full border-0 bg-[rgba(5,6,8,0.78)]"
+        className="vs-fade absolute inset-0 w-full border-0 bg-[#05070A]/80 backdrop-blur-md"
       />
       <div
         role="dialog"
         aria-modal="true"
-        className="vs-pop relative flex max-h-[calc(100dvh-32px)] w-full max-w-[540px] flex-col overflow-y-auto border border-[#2A313B] bg-[#0B0D10] text-[#F2F4F7]"
+        className="vs-pop relative flex max-h-[calc(100dvh-32px)] w-full max-w-[540px] flex-col overflow-y-auto rounded-2xl border border-white/10 bg-[#0D1016] text-[#F2F4F7] shadow-[0_28px_80px_rgba(0,0,0,0.8)]"
       >
         <div className="flex items-start justify-between gap-4 border-b border-[#2A313B] px-6 py-5">
           <div>
@@ -92,22 +92,22 @@ export function InfoModal({ type, onClose }: { type: InfoModalType; onClose: () 
 
           {type === "shipping" && (
             <>
-              <div className="border border-[#2E8BFF]/40 bg-[#16243A] p-4 text-[#F2F4F7]">
+              <div className="rounded-xl border border-[#2E8BFF]/40 bg-[#16243A] p-4 text-[#F2F4F7]">
                 <div className="font-mono text-[11px] tracking-[0.16em] text-[#2E8BFF]">ENVÍO GRATIS</div>
                 <p className="mt-1 text-[14px]">En pedidos desde {formatCOP(FREE_SHIPPING_FROM)} a ciudades principales de Colombia.</p>
               </div>
               <div className="space-y-2.5">
-                <div className="bg-[#1A1E24] p-3.5">
-                  <div className="font-semibold text-[#F2F4F7]">Domicilio local / Contraentrega</div>
-                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Entrega mismo día o siguiente día hábil. Puedes pagar al recibir o por Nequi / transferencia.</div>
+                <div className="rounded-xl border border-white/[0.06] bg-[#141922] p-3.5">
+                  <div className="font-semibold text-[#F2F4F7]">Envío a domicilio</div>
+                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Entrega mismo día o siguiente día hábil en Medellín. Puedes pagar por Nequi / transferencia o pago contraentrega al recibir.</div>
                 </div>
-                <div className="bg-[#1A1E24] p-3.5">
+                <div className="rounded-xl border border-white/[0.06] bg-[#141922] p-3.5">
                   <div className="font-semibold text-[#F2F4F7]">Envíos nacionales</div>
                   <div className="mt-0.5 text-[13px] text-[#8A94A3]">2 a 4 días hábiles por transportadora certificada con guía de rastreo a tu WhatsApp.</div>
                 </div>
-                <div className="bg-[#1A1E24] p-3.5">
+                <div className="rounded-xl border border-white/[0.06] bg-[#141922] p-3.5">
                   <div className="font-semibold text-[#F2F4F7]">Recoger en tienda</div>
-                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Separas tu prenda por WhatsApp y pasas directo por nuestra vitrina sin costo de envío.</div>
+                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Separas tu prenda por WhatsApp y pasas directo por nuestra tienda sin costo de envío. Pagas en tienda o por transferencia previa.</div>
                 </div>
               </div>
             </>
@@ -127,19 +127,19 @@ export function InfoModal({ type, onClose }: { type: InfoModalType; onClose: () 
           )}
         </div>
 
-        <div className="flex gap-3 border-t border-[#2A313B] px-6 py-4">
+        <div className="flex gap-3 border-t border-white/[0.08] px-6 py-4">
           <a
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="vs-press flex h-12 flex-1 items-center justify-center bg-[#25D366] font-semibold text-[14px] text-[#0B0D10]"
+            className="vs-press flex h-12 flex-1 items-center justify-center rounded-xl bg-[#25D366] font-semibold text-[14px] text-[#0B0D10] no-underline"
           >
             Hablar por WhatsApp
           </a>
           <button
             type="button"
             onClick={onClose}
-            className="vs-press h-12 border border-[#3A424E] bg-transparent px-5 font-semibold text-[14px] text-[#F2F4F7]"
+            className="vs-press h-12 rounded-xl border border-white/10 bg-white/[0.03] px-5 font-semibold text-[14px] text-[#F2F4F7]"
           >
             Cerrar
           </button>

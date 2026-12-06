@@ -117,10 +117,10 @@ button {
   transition: transform 0.25s ease, filter 0.25s ease;
 }
 .vs-press {
-  transition: transform 0.12s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.15s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .vs-press:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 /* ───────── Rebote del carrito ───────── */
@@ -156,38 +156,38 @@ button {
   }
 }
 .vs-fade {
-  animation: vs-fade 0.25s ease;
+  animation: vs-fade 0.22s cubic-bezier(0.23, 1, 0.32, 1);
 }
 @keyframes vs-fade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 .vs-drawer {
-  animation: vs-drawer 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: vs-drawer 0.34s cubic-bezier(0.32, 0.72, 0, 1);
 }
 @keyframes vs-drawer {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+  from { opacity: 0.75; transform: translateX(100%); }
+  to { opacity: 1; transform: translateX(0); }
 }
 .vs-sheet {
-  animation: vs-sheet 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: vs-sheet 0.34s cubic-bezier(0.32, 0.72, 0, 1);
 }
 @keyframes vs-sheet {
-  from { transform: translateY(100%); }
-  to { transform: none; }
+  from { opacity: 0.75; transform: translateY(100%); }
+  to { opacity: 1; transform: none; }
 }
 .vs-item {
-  animation: vs-item 0.3s ease;
+  animation: vs-item 0.24s cubic-bezier(0.23, 1, 0.32, 1);
 }
 @keyframes vs-item {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .vs-pop {
-  animation: vs-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  animation: vs-pop 0.28s cubic-bezier(0.23, 1, 0.32, 1);
 }
 @keyframes vs-pop {
-  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
 
@@ -394,13 +394,14 @@ button {
   text-shadow: 0 0 8px #2E8BFF, 0 0 22px #2E8BFF;
 }
 
-/* ───────── Panel Admin ───────── */
+/* ───────── Panel Admin & Inputs ───────── */
 .vp-in {
-  transition: border-color 0.2s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 .vp-in:focus {
   outline: none;
   border-color: #2E8BFF;
+  box-shadow: 0 0 0 3px rgba(46, 139, 255, 0.16);
 }
 .vp-drop {
   transition: border-color 0.2s ease, background-color 0.2s ease;

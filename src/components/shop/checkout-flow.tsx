@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react"
+import { Banknote, ChevronLeft, MapPin, ShoppingBag, Smartphone, Store, Truck, X } from "lucide-react"
 import { FREE_SHIPPING_FROM } from "@/config"
 import {
-  buildWhatsAppUrl,
+  buildWhatsAppMessage,
   cartCount,
   cartTotal,
   clearCart,
   customerStore,
   formatCOP,
+  normalizeCustomer,
+  normalizePaymentForShipping,
+  PAYMENT_OPTIONS_BY_SHIPPING,
   setQty,
   useCart,
   type Customer,
@@ -35,8 +39,10 @@ const NEAR_BUILDINGS = [
   [76, 140],
 ]
 
-const SHIP_OPTIONS: ShippingMethod[] = ["Envío a domicilio", "Recoger en tienda"]
-const PAY_OPTIONS: PaymentMethod[] = ["Transferencia / Nequi", "Contraentrega", "Efectivo en tienda"]
+const SHIP_OPTIONS: { value: ShippingMethod; label: string; hint: string }[] = [
+  { value: "Envío a domicilio", label: "Envío a domicilio", hint: "Medellín o envío nacional" },
+  { value: "Recoger en tienda", label: "Recoger en tienda", hint: "Sin costo · Retiro directo" },
+]
 
 function WhatsAppIcon({ size = 22 }: { size?: number }) {
   return (
@@ -90,9 +96,10 @@ export function CheckoutFlow({
   const items = useCart()
   const count = cartCount(items)
   const total = cartTotal(items)
-  const [form, setForm] = useState<Customer>(() => customerStore.get())
+  const [form, setForm] = useState<Customer>(() => normalizeCustomer(customerStore.get()))
   const [error, setError] = useState("")
   const [waUrl, setWaUrl] = useState("")
+  const [orderCode, setOrderCode] = useState("")
   const timerRef = useRef<number | null>(null)
   const actxRef = useRef<AudioContext | null>(null)
 
@@ -120,27 +127,50 @@ export function CheckoutFlow({
 
   const updateField = <K extends keyof Customer>(key: K, val: Customer[K]) => {
     setForm((prev) => {
-      const next = { ...prev, [key]: val }
+      const next = normalizeCustomer({ ...prev, [key]: val })
       customerStore.set(next)
       return next
     })
     if (error) setError("")
   }
 
+  const updateShipping = (ship: ShippingMethod) => {
+    setForm((prev) => {
+      const next: Customer = {
+        ...prev,
+        ship,
+        pay: normalizePaymentForShipping(ship, prev.pay),
+      }
+      customerStore.set(next)
+      return next
+    })
+    if (error) setError("")
+  }
+
+  const updatePayment = (pay: PaymentMethod) => {
+    updateField("pay", pay)
+  }
+
   const handleSendOrder = (e: React.FormEvent) => {
     e.preventDefault()
+    if (items.length === 0) {
+      setError("Tu carrito está vacío.")
+      return
+    }
+    const clean = normalizeCustomer(form)
     let err = ""
-    if (!form.name.trim()) err = "Escribe tu nombre."
-    else if (form.phone.replace(/\D/g, "").length < 7) err = "Revisa el celular, parece incompleto."
-    else if (!form.city.trim()) err = "Escribe tu ciudad."
-    else if (form.ship === "Envío a domicilio" && !form.addr.trim()) err = "Falta la dirección de entrega."
+    if (!clean.name.trim()) err = "Escribe tu nombre completo."
+    else if (clean.phone.replace(/\D/g, "").length < 7) err = "Revisa tu número de celular, parece incompleto."
+    else if (clean.ship === "Envío a domicilio" && !clean.city.trim()) err = "Escribe la ciudad de entrega."
+    else if (clean.ship === "Envío a domicilio" && !clean.addr.trim()) err = "Falta la dirección y el barrio de entrega."
     if (err) {
       setError(err)
       return
     }
 
-    const url = buildWhatsAppUrl(items, form)
+    const { url, code } = buildWhatsAppMessage(items, clean)
     setWaUrl(url)
+    setOrderCode(code)
     setError("")
     playOrderSounds(actxRef)
     onStageChange("anim")
@@ -167,59 +197,85 @@ export function CheckoutFlow({
   /* ───────── 1. CARRITO (Drawer desktop / Bottom Sheet móvil) ───────── */
   if (stage === "cart") {
     const missingForFree = Math.max(0, FREE_SHIPPING_FROM - total)
+    const freeProgress =
+      missingForFree === 0 ? 100 : Math.min(99, Math.floor((total / FREE_SHIPPING_FROM) * 100))
+
     return (
       <div className="fixed inset-0 z-[80]">
         <button
           type="button"
           aria-label="Cerrar carrito"
           onClick={() => onStageChange("off")}
-          className="vs-fade absolute inset-0 w-full border-0 bg-[rgba(5,6,8,0.72)]"
+          className="vs-fade absolute inset-0 w-full border-0 bg-[#05070A]/75 backdrop-blur-sm"
         />
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Tu carrito"
-          className="vs-sheet md:vs-drawer absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col border-t border-[#2A313B] bg-[#0B0D10] text-[#E8EAED] md:inset-y-0 md:left-auto md:max-h-none md:w-[420px] md:border-t-0 md:border-l"
+          className="vs-sheet md:vs-drawer absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-2xl border-t border-white/10 bg-[#0D1016] text-[#E8EAED] shadow-[0_-24px_64px_rgba(0,0,0,0.72)] md:inset-y-0 md:left-auto md:max-h-none md:w-[440px] md:rounded-t-none md:rounded-l-2xl md:border-t-0 md:border-l md:shadow-[-24px_0_64px_rgba(0,0,0,0.72)]"
         >
           {/* Handle móvil */}
-          <div className="flex justify-center pt-2 md:hidden">
-            <span className="h-1 w-10 rounded-full bg-[#3A424E]" />
+          <div className="flex justify-center pt-2.5 md:hidden">
+            <span className="h-1 w-10 rounded-full bg-white/20" />
           </div>
 
-          <div className="flex items-center justify-between border-b border-[#2A313B] px-5 py-4 md:px-6 md:py-5">
-            <div className="font-display text-[28px] leading-none md:text-[30px]">
-              TU CARRITO <span className="text-[#2E8BFF]">({count})</span>
+          <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4 md:px-6 md:py-5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2E8BFF]/30 bg-[#2E8BFF]/10 text-[#2E8BFF]">
+                <ShoppingBag className="h-4 w-4" />
+              </span>
+              <div className="font-display text-[26px] leading-none tracking-[0.02em] md:text-[28px]">
+                TU CARRITO <span className="text-[#2E8BFF]">({count})</span>
+              </div>
             </div>
             <button
               type="button"
               aria-label="Cerrar"
               onClick={() => onStageChange("off")}
-              className="vs-press flex h-11 w-11 items-center justify-center rounded-full border border-[#2A313B] bg-transparent text-[#E8EAED]"
+              className="vs-press flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-[#E8EAED] hover:bg-white/[0.08]"
             >
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
           {count > 0 && (
-            <div className="border-b border-[#2A313B] bg-[#12161C] px-5 py-2.5 font-mono text-[11px] tracking-[0.08em] text-[#C3CAD4] md:px-6">
-              {missingForFree === 0
-                ? "✦ TIENES ENVÍO GRATIS EN ESTE PEDIDO"
-                : `TE FALTAN ${formatCOP(missingForFree)} PARA ENVÍO GRATIS`}
+            <div className="border-b border-white/[0.06] bg-[#121720] px-5 py-3 md:px-6">
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px] tracking-[0.06em] text-[#C3CAD4]">
+                <span>
+                  {missingForFree === 0
+                    ? "✦ ENVÍO GRATIS DESBLOQUEADO"
+                    : `TE FALTAN ${formatCOP(missingForFree)} PARA ENVÍO GRATIS`}
+                </span>
+                <span className="text-[#8A94A3]">{freeProgress}%</span>
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${freeProgress}%`,
+                    background: missingForFree === 0 ? "#25D366" : "#2E8BFF",
+                  }}
+                />
+              </div>
             </div>
           )}
 
           <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4 md:px-6">
             {count === 0 ? (
-              <div className="flex flex-col items-center gap-2.5 py-12 text-center">
-                <div className="font-display text-[28px] leading-none">AÚN NADA POR AQUÍ</div>
-                <div className="text-[15px] text-[#B8BFCA]">Dale &ldquo;Agregar rápido&rdquo; a algo del drop.</div>
+              <div className="my-auto flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-12 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#151B24] text-[#8A94A3]">
+                  <ShoppingBag className="h-5 w-5" />
+                </span>
+                <div className="font-display text-[26px] leading-none">AÚN NADA POR AQUÍ</div>
+                <div className="text-[14px] text-[#9BA4B2]">Toca &ldquo;Agregar rápido&rdquo; en cualquier prenda del drop.</div>
               </div>
             ) : (
               items.map((it) => (
-                <div key={it.key} className="vs-item flex items-center gap-3.5 bg-[#1A1E24] p-3">
-                  <div className="h-[74px] w-[62px] shrink-0 overflow-hidden bg-[#2A313B]">
+                <div
+                  key={it.key}
+                  className="vs-item flex items-center gap-3.5 rounded-xl border border-white/[0.07] bg-[#141922] p-3 transition-colors hover:border-white/[0.14]"
+                >
+                  <div className="h-[76px] w-[64px] shrink-0 overflow-hidden rounded-lg bg-[#1F2632]">
                     {it.image ? (
                       <img src={it.image} alt={it.name} className="h-full w-full object-cover" />
                     ) : (
@@ -231,9 +287,9 @@ export function CheckoutFlow({
                     <div className="mt-0.5 text-[12px] text-[#8A94A3]">
                       {it.color} · Talla {it.size}
                     </div>
-                    <div className="mt-1 font-mono text-[13px] text-[#C3CAD4]">{formatCOP(it.price)}</div>
+                    <div className="mt-1.5 font-mono text-[13px] font-medium text-[#D5DAE1]">{formatCOP(it.price * it.qty)}</div>
                   </div>
-                  <div className="flex items-center border border-[#2A313B]">
+                  <div className="flex items-center overflow-hidden rounded-lg border border-white/10 bg-[#0D1016]/85">
                     <button
                       type="button"
                       aria-label="Quitar uno"
@@ -241,7 +297,7 @@ export function CheckoutFlow({
                         setQty(it.key, it.qty - 1)
                         onCartMutate()
                       }}
-                      className="vs-press flex h-11 w-9 items-center justify-center border-0 bg-transparent text-[18px] text-[#E8EAED]"
+                      className="vs-press flex h-10 w-8 items-center justify-center border-0 bg-transparent text-[17px] text-[#E8EAED] hover:bg-white/[0.06]"
                     >
                       −
                     </button>
@@ -253,7 +309,7 @@ export function CheckoutFlow({
                         setQty(it.key, it.qty + 1)
                         onCartMutate()
                       }}
-                      className="vs-press flex h-11 w-9 items-center justify-center border-0 bg-transparent text-[18px] text-[#E8EAED]"
+                      className="vs-press flex h-10 w-8 items-center justify-center border-0 bg-transparent text-[17px] text-[#E8EAED] hover:bg-white/[0.06]"
                     >
                       +
                     </button>
@@ -263,10 +319,10 @@ export function CheckoutFlow({
             )}
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-[#2A313B] px-5 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] md:px-6 md:py-6">
+          <div className="flex flex-col gap-3 border-t border-white/[0.08] bg-[#0B0E14] px-5 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] md:px-6 md:py-5">
             <div className="flex items-center justify-between text-[15px]">
-              <span className="text-[#B8BFCA]">Subtotal</span>
-              <span className="font-mono text-[16px] text-[#F2F4F7]">{formatCOP(total)}</span>
+              <span className="text-[#9BA4B2]">Subtotal</span>
+              <span className="font-mono text-[17px] font-semibold text-[#F2F4F7]">{formatCOP(total)}</span>
             </div>
             <button
               type="button"
@@ -275,21 +331,21 @@ export function CheckoutFlow({
                 setError("")
                 onStageChange("form")
               }}
-              className="vs-press h-[54px] border-0 text-[15px] font-bold tracking-[0.04em] disabled:cursor-not-allowed"
+              className="vs-press h-[52px] rounded-xl border-0 text-[15px] font-bold tracking-[0.04em] transition-all disabled:cursor-not-allowed"
               style={
                 count > 0
-                  ? { background: "#2E8BFF", color: "#0B0D10" }
-                  : { background: "#2A313B", color: "#8A94A3" }
+                  ? { background: "#2E8BFF", color: "#0B0D10", boxShadow: "0 8px 24px rgba(46, 139, 255, 0.28)" }
+                  : { background: "#222833", color: "#6F7887" }
               }
             >
-              COMPRAR
+              CONTINUAR AL PEDIDO
             </button>
             <button
               type="button"
               onClick={() => onStageChange("off")}
-              className="vs-press h-11 border border-[#2A313B] bg-transparent text-[14px] font-semibold text-[#E8EAED]"
+              className="vs-press h-11 rounded-xl border border-white/10 bg-white/[0.03] text-[14px] font-semibold text-[#D5DAE1] hover:bg-white/[0.07]"
             >
-              Seguir comprando
+              Seguir viendo prendas
             </button>
           </div>
         </div>
@@ -299,32 +355,43 @@ export function CheckoutFlow({
 
   /* ───────── 2. FORMULARIO DE PEDIDO (PASO 1 DE 2) ───────── */
   if (stage === "form") {
+    const paymentOptions = PAYMENT_OPTIONS_BY_SHIPPING[form.ship]
+    const qualifiesFree = total >= FREE_SHIPPING_FROM
+
     return (
       <div className="fixed inset-0 z-[90] flex items-end justify-center md:items-center md:p-4">
         <button
           type="button"
           aria-label="Cerrar"
           onClick={() => onStageChange("off")}
-          className="vs-fade absolute inset-0 w-full border-0 bg-[rgba(5,6,8,0.78)]"
+          className="vs-fade absolute inset-0 w-full border-0 bg-[#05070A]/80 backdrop-blur-md"
         />
         <form
           onSubmit={handleSendOrder}
           role="dialog"
           aria-modal="true"
           aria-label="Datos para tu pedido"
-          className="vs-sheet md:vs-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden border-t border-[#2A313B] bg-[#0B0D10] text-[#F2F4F7] md:max-h-[calc(100dvh-32px)] md:w-[560px] md:border"
+          className="vs-sheet md:vs-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-[#0D1016] text-[#F2F4F7] shadow-[0_-24px_70px_rgba(0,0,0,0.75)] md:max-h-[calc(100dvh-32px)] md:w-[580px] md:rounded-2xl md:border md:shadow-[0_28px_80px_rgba(0,0,0,0.85)]"
         >
-          <div className="flex justify-center pt-2 md:hidden">
-            <span className="h-1 w-10 rounded-full bg-[#3A424E]" />
+          <div className="flex justify-center pt-2.5 md:hidden">
+            <span className="h-1 w-10 rounded-full bg-white/20" />
           </div>
 
-          <div className="flex items-start justify-between gap-4 border-b border-[#2A313B] px-5 py-4 md:px-6 md:py-5">
-            <div className="flex flex-col gap-1">
-              <div className="font-mono text-[11px] tracking-[0.18em] text-[#8A94A3]">
-                PASO 1 DE 2 · TUS DATOS · {count} {count === 1 ? "PRENDA" : "PRENDAS"}
-              </div>
-              <div className="font-display text-[28px] leading-none md:text-[34px]">
-                ¿A DÓNDE TE LO <span className="font-marker text-[#2E8BFF]">mandamos</span>?
+          <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-4 md:px-6 md:py-5">
+            <div className="flex flex-col gap-1.5">
+              <span className="inline-flex w-fit items-center rounded-full border border-[#2E8BFF]/30 bg-[#2E8BFF]/10 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.16em] text-[#7FB5FF]">
+                PASO 1 DE 2 · COMPLETAR PEDIDO · {count} {count === 1 ? "PRENDA" : "PRENDAS"}
+              </span>
+              <div className="font-display text-[26px] leading-none md:text-[32px]">
+                {form.ship === "Recoger en tienda" ? (
+                  <>
+                    COORDINA TU <span className="font-marker text-[#2E8BFF]">retiro</span>
+                  </>
+                ) : (
+                  <>
+                    ¿A DÓNDE TE LO <span className="font-marker text-[#2E8BFF]">mandamos</span>?
+                  </>
+                )}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -332,189 +399,278 @@ export function CheckoutFlow({
                 type="button"
                 aria-label="Volver al carrito"
                 onClick={() => onStageChange("cart")}
-                className="vs-press flex h-11 w-11 items-center justify-center rounded-full border border-[#2A313B] bg-transparent text-[#E8EAED]"
+                className="vs-press flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-[#E8EAED] hover:bg-white/[0.08]"
               >
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M15 5l-7 7 7 7" />
-                </svg>
+                <ChevronLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 aria-label="Cerrar"
                 onClick={() => onStageChange("off")}
-                className="vs-press hidden h-11 w-11 items-center justify-center rounded-full border border-[#2A313B] bg-transparent text-[#E8EAED] md:flex"
+                className="vs-press hidden h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-[#E8EAED] hover:bg-white/[0.08] md:flex"
               >
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-4 md:px-6 md:py-5">
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4 md:px-6 md:py-5">
             {/* Resumen del pedido */}
-            <div className="flex flex-col gap-1.5 bg-[#1A1E24] px-3.5 py-3">
-              <div className="flex items-center justify-between font-mono text-[11px] tracking-[0.15em] text-[#8A94A3]">
-                <span>TU PEDIDO · {count} {count === 1 ? "PRENDA" : "PRENDAS"}</span>
-                <span className="text-[#F2F4F7]">{formatCOP(total)}</span>
+            <div className="rounded-xl border border-white/[0.07] bg-[#141922] p-4">
+              <div className="mb-2.5 flex items-center justify-between font-mono text-[11px] tracking-[0.14em] text-[#8A94A3]">
+                <span>RESUMEN · {count} {count === 1 ? "PRENDA" : "PRENDAS"}</span>
+                <span className="text-[13px] font-semibold text-[#F2F4F7]">{formatCOP(total)}</span>
               </div>
-              {items.map((it) => (
-                <div key={it.key} className="flex justify-between gap-3 text-[13px]">
-                  <span className="truncate">
-                    {it.qty}× {it.name}{" "}
-                    <span className="text-[#8A94A3]">
-                      · {it.color} · {it.size}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[#C3CAD4]">{formatCOP(it.price * it.qty)}</span>
+              <div className="flex flex-col gap-2">
+                {items.map((it) => (
+                  <div key={it.key} className="flex items-center justify-between gap-3 text-[13px]">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="h-9 w-8 shrink-0 overflow-hidden rounded-md bg-[#1F2632]">
+                        {it.image ? (
+                          <img src={it.image} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center font-mono text-[8px] text-[#8A94A3]">VS</div>
+                        )}
+                      </div>
+                      <span className="truncate text-[#E8EAED]">
+                        {it.qty}× {it.name}{" "}
+                        <span className="text-[#8A94A3]">
+                          · {it.color} · {it.size}
+                        </span>
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-[12px] text-[#C3CAD4]">{formatCOP(it.price * it.qty)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2.5 text-[12px]">
+                <span className="text-[#8A94A3]">Envío estimado</span>
+                <span className="font-medium" style={{ color: form.ship === "Recoger en tienda" || qualifiesFree ? "#25D366" : "#C3CAD4" }}>
+                  {form.ship === "Recoger en tienda"
+                    ? "Sin costo · Recoges en tienda"
+                    : qualifiesFree
+                      ? "Envío gratis incluido"
+                      : "Se confirma por WhatsApp"}
+                </span>
+              </div>
+            </div>
+
+            {/* Bloque 1: Datos de contacto */}
+            <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#121720]/75 p-4">
+              <div className="font-mono text-[11px] tracking-[0.15em] text-[#8A94A3]">01 · TUS DATOS</div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="ck-name" className="text-[12px] font-medium text-[#C3CAD4]">
+                    Nombre completo
+                  </label>
+                  <input
+                    id="ck-name"
+                    type="text"
+                    autoComplete="name"
+                    value={form.name}
+                    onChange={(e) => updateField("name", e.target.value)}
+                    placeholder="Juan Pérez"
+                    className="vp-in h-11 w-full rounded-xl border border-[#2C3442] bg-[#0B0D10]/90 px-3.5 text-[15px] text-[#F2F4F7] placeholder:text-[#667080]"
+                  />
                 </div>
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="ck-name" className="text-[13px] text-[#C3CAD4]">
-                Nombre completo
-              </label>
-              <input
-                id="ck-name"
-                type="text"
-                autoComplete="name"
-                value={form.name}
-                onChange={(e) => updateField("name", e.target.value)}
-                placeholder="Juan Pérez"
-                className="vp-in h-12 w-full border border-[#3A424E] bg-[#1A1E24] px-3.5 text-[16px] text-[#F2F4F7] md:bg-[#0B0D10] md:text-[15px]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ck-phone" className="text-[13px] text-[#C3CAD4]">
-                  Celular (WhatsApp)
-                </label>
-                <input
-                  id="ck-phone"
-                  type="tel"
-                  autoComplete="tel"
-                  value={form.phone}
-                  onChange={(e) => updateField("phone", e.target.value)}
-                  placeholder="300 000 0000"
-                  className="vp-in h-12 w-full border border-[#3A424E] bg-[#1A1E24] px-3.5 text-[16px] text-[#F2F4F7] md:bg-[#0B0D10] md:text-[15px]"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ck-city" className="text-[13px] text-[#C3CAD4]">
-                  Ciudad
-                </label>
-                <input
-                  id="ck-city"
-                  type="text"
-                  autoComplete="address-level2"
-                  value={form.city}
-                  onChange={(e) => updateField("city", e.target.value)}
-                  placeholder="Medellín"
-                  className="vp-in h-12 w-full border border-[#3A424E] bg-[#1A1E24] px-3.5 text-[16px] text-[#F2F4F7] md:bg-[#0B0D10] md:text-[15px]"
-                />
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="ck-phone" className="text-[12px] font-medium text-[#C3CAD4]">
+                    Celular (WhatsApp)
+                  </label>
+                  <input
+                    id="ck-phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={form.phone}
+                    onChange={(e) => updateField("phone", e.target.value)}
+                    placeholder="300 000 0000"
+                    className="vp-in h-11 w-full rounded-xl border border-[#2C3442] bg-[#0B0D10]/90 px-3.5 text-[15px] text-[#F2F4F7] placeholder:text-[#667080]"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Entrega */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] text-[#C3CAD4]">Entrega</span>
-              <div className="grid grid-cols-2 gap-2">
+            {/* Bloque 2: Modalidad de entrega */}
+            <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#121720]/75 p-4">
+              <div className="font-mono text-[11px] tracking-[0.15em] text-[#8A94A3]">02 · MODALIDAD DE ENTREGA</div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {SHIP_OPTIONS.map((opt) => {
-                  const active = form.ship === opt
+                  const active = form.ship === opt.value
+                  const Icon = opt.value === "Envío a domicilio" ? Truck : Store
                   return (
                     <button
-                      key={opt}
+                      key={opt.value}
                       type="button"
-                      onClick={() => updateField("ship", opt)}
-                      className="vs-press min-h-[46px] px-3 text-left text-[13px] font-semibold text-[#F2F4F7] md:text-[14px]"
+                      onClick={() => updateShipping(opt.value)}
+                      aria-pressed={active}
+                      className="vs-press flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all"
                       style={
                         active
-                          ? { background: "#16243A", border: "2px solid #2E8BFF" }
-                          : { background: "#1A1E24", border: "2px solid #2A313B" }
+                          ? {
+                              background: "rgba(22, 36, 58, 0.85)",
+                              borderColor: "#2E8BFF",
+                              boxShadow: "0 0 0 1px rgba(46, 139, 255, 0.3)",
+                            }
+                          : {
+                              background: "rgba(11, 13, 16, 0.65)",
+                              borderColor: "rgba(255, 255, 255, 0.08)",
+                            }
                       }
                     >
-                      {opt}
+                      <span
+                        className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                        style={
+                          active
+                            ? { background: "rgba(46, 139, 255, 0.2)", color: "#7FB5FF" }
+                            : { background: "rgba(255, 255, 255, 0.05)", color: "#8A94A3" }
+                        }
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13.5px] font-semibold text-[#F2F4F7]">{opt.label}</div>
+                        <div className="mt-0.5 text-[11.5px] text-[#8A94A3]">{opt.hint}</div>
+                      </div>
+                      <span
+                        className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border"
+                        style={active ? { borderColor: "#2E8BFF" } : { borderColor: "#4A525E" }}
+                      >
+                        {active && <span className="h-2 w-2 rounded-full bg-[#2E8BFF]" />}
+                      </span>
                     </button>
                   )
                 })}
               </div>
+
+              {form.ship === "Envío a domicilio" ? (
+                <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="ck-city" className="text-[12px] font-medium text-[#C3CAD4]">
+                      Ciudad
+                    </label>
+                    <input
+                      id="ck-city"
+                      type="text"
+                      autoComplete="address-level2"
+                      value={form.city}
+                      onChange={(e) => updateField("city", e.target.value)}
+                      placeholder="Medellín"
+                      className="vp-in h-11 w-full rounded-xl border border-[#2C3442] bg-[#0B0D10]/90 px-3.5 text-[15px] text-[#F2F4F7] placeholder:text-[#667080]"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="ck-addr" className="text-[12px] font-medium text-[#C3CAD4]">
+                      Dirección y barrio
+                    </label>
+                    <input
+                      id="ck-addr"
+                      type="text"
+                      autoComplete="street-address"
+                      value={form.addr}
+                      onChange={(e) => updateField("addr", e.target.value)}
+                      placeholder="Cra 00 # 00-00, barrio"
+                      className="vp-in h-11 w-full rounded-xl border border-[#2C3442] bg-[#0B0D10]/90 px-3.5 text-[15px] text-[#F2F4F7] placeholder:text-[#667080]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5 rounded-xl border border-[#2E8BFF]/25 bg-[#122036]/60 px-3.5 py-3 text-[12.5px] leading-relaxed text-[#C9D7EB]">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#2E8BFF]" />
+                  <span>
+                    <strong className="text-[#F2F4F7]">Retiro en tienda (Medellín):</strong> separas tu prenda y te confirmamos dirección exacta y horario por WhatsApp.
+                  </span>
+                </div>
+              )}
             </div>
 
-            {form.ship === "Envío a domicilio" && (
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ck-addr" className="text-[13px] text-[#C3CAD4]">
-                  Dirección y barrio
+            {/* Bloque 3: Forma de pago (coherente con la modalidad de entrega) */}
+            <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#121720]/75 p-4">
+              <div className="font-mono text-[11px] tracking-[0.15em] text-[#8A94A3]">03 · FORMA DE PAGO</div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {paymentOptions.map((opt) => {
+                  const active = form.pay === opt.value
+                  const Icon = opt.value === "Transferencia / Nequi" ? Smartphone : Banknote
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => updatePayment(opt.value)}
+                      aria-pressed={active}
+                      className="vs-press flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all"
+                      style={
+                        active
+                          ? {
+                              background: "rgba(22, 36, 58, 0.85)",
+                              borderColor: "#2E8BFF",
+                              boxShadow: "0 0 0 1px rgba(46, 139, 255, 0.3)",
+                            }
+                          : {
+                              background: "rgba(11, 13, 16, 0.65)",
+                              borderColor: "rgba(255, 255, 255, 0.08)",
+                            }
+                      }
+                    >
+                      <span
+                        className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                        style={
+                          active
+                            ? { background: "rgba(46, 139, 255, 0.2)", color: "#7FB5FF" }
+                            : { background: "rgba(255, 255, 255, 0.05)", color: "#8A94A3" }
+                        }
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13.5px] font-semibold text-[#F2F4F7]">{opt.label}</div>
+                        <div className="mt-0.5 text-[11.5px] text-[#8A94A3]">{opt.hint}</div>
+                      </div>
+                      <span
+                        className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border"
+                        style={active ? { borderColor: "#2E8BFF" } : { borderColor: "#4A525E" }}
+                      >
+                        {active && <span className="h-2 w-2 rounded-full bg-[#2E8BFF]" />}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flex flex-col gap-1.5 pt-1">
+                <label htmlFor="ck-notes" className="text-[12px] font-medium text-[#C3CAD4]">
+                  Nota adicional (opcional)
                 </label>
                 <input
-                  id="ck-addr"
+                  id="ck-notes"
                   type="text"
-                  autoComplete="street-address"
-                  value={form.addr}
-                  onChange={(e) => updateField("addr", e.target.value)}
-                  placeholder="Cra 00 # 00-00, barrio"
-                  className="vp-in h-12 w-full border border-[#3A424E] bg-[#1A1E24] px-3.5 text-[16px] text-[#F2F4F7] md:bg-[#0B0D10] md:text-[15px]"
+                  value={form.notes}
+                  onChange={(e) => updateField("notes", e.target.value)}
+                  placeholder={
+                    form.ship === "Recoger en tienda"
+                      ? "Ej. Paso hoy tipo 4 pm"
+                      : "Ej. Entregar después de las 5 pm / portería"
+                  }
+                  className="vp-in h-11 w-full rounded-xl border border-[#2C3442] bg-[#0B0D10]/90 px-3.5 text-[15px] text-[#F2F4F7] placeholder:text-[#667080]"
                 />
               </div>
-            )}
-
-            {/* Pago */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] text-[#C3CAD4]">Pago</span>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {PAY_OPTIONS.map((opt) => {
-                  const active = form.pay === opt
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => updateField("pay", opt)}
-                      className="vs-press min-h-[46px] px-3 text-left text-[13px] font-semibold text-[#F2F4F7]"
-                      style={
-                        active
-                          ? { background: "#16243A", border: "2px solid #2E8BFF" }
-                          : { background: "#1A1E24", border: "2px solid #2A313B" }
-                      }
-                    >
-                      {opt}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="ck-notes" className="text-[13px] text-[#C3CAD4]">
-                Talla o nota (opcional)
-              </label>
-              <input
-                id="ck-notes"
-                type="text"
-                value={form.notes}
-                onChange={(e) => updateField("notes", e.target.value)}
-                placeholder="Ej. Entregar después de las 5 pm"
-                className="vp-in h-12 w-full border border-[#3A424E] bg-[#1A1E24] px-3.5 text-[16px] text-[#F2F4F7] md:bg-[#0B0D10] md:text-[15px]"
-              />
             </div>
 
             {error && (
-              <div role="alert" className="bg-[#2A1714] px-3 py-2.5 text-[13px] text-[#FFB4A8]">
+              <div role="alert" className="rounded-xl border border-[#E5484D]/30 bg-[#2A1714] px-3.5 py-2.5 text-[13px] text-[#FFB4A8]">
                 {error}
               </div>
             )}
           </div>
 
-          <div className="flex flex-col gap-2.5 border-t border-[#2A313B] px-5 pt-4 pb-[max(22px,env(safe-area-inset-bottom))] md:px-6 md:py-5">
+          <div className="flex flex-col gap-2 border-t border-white/[0.08] bg-[#0B0E14] px-5 pt-4 pb-[max(22px,env(safe-area-inset-bottom))] md:px-6 md:py-5">
             <button
               type="submit"
-              className="vs-press flex h-[56px] w-full items-center justify-center gap-2.5 border-0 bg-[#25D366] text-[15px] font-bold tracking-[0.03em] text-[#0B0D10] md:text-[16px]"
+              className="vs-press flex h-[54px] w-full items-center justify-center gap-2.5 rounded-xl border-0 bg-[#25D366] text-[15px] font-bold tracking-[0.03em] text-[#07130B] shadow-[0_10px_28px_rgba(37,211,102,0.28)] hover:brightness-105 md:text-[16px]"
             >
-              <WhatsAppIcon size={22} />
-              <span>COMPRAR POR WHATSAPP</span>
+              <WhatsAppIcon size={21} />
+              <span>ENVIAR PEDIDO POR WHATSAPP</span>
             </button>
             <div className="text-center text-[12px] text-[#8A94A3]">
-              Te abrimos WhatsApp con el pedido escrito. Allá confirmas el pago y el envío.
+              Abrimos WhatsApp con el resumen elegante de tu pedido listo para enviar.
             </div>
           </div>
         </form>
@@ -644,8 +800,8 @@ export function CheckoutFlow({
           </div>
           <div className="text-[14px] text-[#C3CAD4]">Abriendo WhatsApp con tu pedido escrito…</div>
         </div>
-        <div className="relative h-1 w-[240px] bg-[#1A1E24]">
-          <div className="cv-bar h-1 bg-[#25D366]" />
+        <div className="relative h-1 w-[240px] overflow-hidden rounded-full bg-[#1A1E24]">
+          <div className="cv-bar h-1 rounded-full bg-[#25D366]" />
         </div>
       </div>
     )
@@ -653,30 +809,33 @@ export function CheckoutFlow({
 
   /* ───────── 4. CONFIRMACIÓN FINAL (PASO 2 DE 2) ───────── */
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[rgba(5,6,8,0.9)] p-4">
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#05070A]/85 p-4 backdrop-blur-md">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Pedido enviado"
-        className="vs-pop flex w-full max-w-[460px] flex-col items-center gap-4 border border-[#2A313B] bg-[#0B0D10] p-8 text-center text-[#F2F4F7]"
+        className="vs-pop flex w-full max-w-[460px] flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#0D1016] p-7 text-center text-[#F2F4F7] shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:p-8"
       >
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#25D366] text-[#0B0D10]">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#25D366] text-[#07130B] shadow-[0_0_32px_rgba(37,211,102,0.35)]">
           <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12l5 5 9-10" />
           </svg>
         </div>
-        <div className="font-mono text-[11px] tracking-[0.18em] text-[#8A94A3]">PASO 2 DE 2</div>
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] tracking-[0.16em] text-[#9BA4B2]">
+          <span>PASO 2 DE 2</span>
+          {orderCode && <span className="text-[#7FB5FF]">· #{orderCode}</span>}
+        </div>
         <div className="font-display text-[36px] leading-none">
           ¡LISTO, <span className="font-marker text-[#2E8BFF]">parce</span>!
         </div>
-        <div className="text-[15px] leading-relaxed text-[#C3CAD4]">
-          Tu pedido quedó escrito en WhatsApp. Solo dale enviar y te confirmamos pago y envío.
+        <div className="text-[14.5px] leading-relaxed text-[#C3CAD4]">
+          Tu pedido quedó preparado en WhatsApp. Solo dale enviar y te confirmamos disponibilidad y entrega.
         </div>
         <a
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="vs-press flex h-[54px] w-full items-center justify-center gap-2 bg-[#25D366] text-[15px] font-bold text-[#0B0D10]"
+          className="vs-press flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] text-[15px] font-bold text-[#07130B] no-underline shadow-[0_10px_28px_rgba(37,211,102,0.26)] hover:brightness-105"
         >
           <WhatsAppIcon size={20} />
           Abrir WhatsApp otra vez
@@ -684,7 +843,7 @@ export function CheckoutFlow({
         <button
           type="button"
           onClick={handleFinish}
-          className="vs-press h-12 w-full border border-[#3A424E] bg-transparent text-[14px] font-semibold text-[#F2F4F7]"
+          className="vs-press h-12 w-full rounded-xl border border-white/10 bg-white/[0.03] text-[14px] font-semibold text-[#F2F4F7] hover:bg-white/[0.07]"
         >
           Volver a la tienda
         </button>

@@ -109,14 +109,14 @@ export function ProductSheet({
         type="button"
         aria-label="Cerrar ficha"
         onClick={onClose}
-        className="vs-fade absolute inset-0 w-full border-0 bg-[rgba(5,6,8,0.8)]"
+        className="vs-fade absolute inset-0 w-full border-0 bg-[#05070A]/80 backdrop-blur-md"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-label={product.name}
-        className="vs-sheet sm:vs-pop relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0B0D10] text-[#E8EAED] sm:h-auto sm:max-h-[92dvh] sm:max-w-[900px] sm:flex-row sm:border sm:border-[#2A313B]"
+        className="vs-sheet sm:vs-pop relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0D1016] text-[#E8EAED] sm:h-auto sm:max-h-[92dvh] sm:max-w-[900px] sm:flex-row sm:rounded-2xl sm:border sm:border-white/10 sm:shadow-[0_28px_80px_rgba(0,0,0,0.8)]"
       >
         {/* Botones flotantes arriba (Volver + Favorito) */}
         <div className="pointer-events-none absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-3 sm:right-auto sm:w-1/2">
@@ -201,9 +201,15 @@ export function ProductSheet({
           <div className="flex-1 space-y-5 overflow-y-auto px-5 pt-5 pb-4 sm:px-7 sm:pt-7">
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-block bg-[#2E8BFF] px-2 py-1 font-mono text-[11px] font-medium tracking-[0.15em] text-[#0B0D10]">
-                  {soldOut ? "AGOTADO" : `${product.tag || "ORIGINAL"} · QUEDAN POCAS`}
-                </span>
+                {soldOut || product.tag !== "" ? (
+                  <span className="inline-block rounded-md bg-[#2E8BFF] px-2.5 py-1 font-mono text-[11px] font-medium tracking-[0.15em] text-[#0B0D10]">
+                    {soldOut ? "AGOTADO" : `${product.tag || "ORIGINAL"} · QUEDAN POCAS`}
+                  </span>
+                ) : (
+                  <span className="inline-block rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[11px] tracking-[0.15em] text-[#9BA4B2]">
+                    VIPER ORIGINAL
+                  </span>
+                )}
                 <button
                   type="button"
                   aria-label="Cerrar"
@@ -282,7 +288,7 @@ export function ProductSheet({
                         setSize(s.label)
                         setAdded(false)
                       }}
-                      className="vs-press h-11 text-[14px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through"
+                      className="vs-press h-11 rounded-lg text-[14px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through"
                       style={
                         on
                           ? { background: "#E8EAED", color: "#0B0D10", border: "1px solid #E8EAED" }
@@ -336,7 +342,7 @@ export function ProductSheet({
               type="button"
               onClick={handleCta}
               disabled={soldOut || (!size && !added)}
-              className="vs-press h-[54px] w-full border-0 text-[15px] font-bold tracking-[0.04em] text-[#0B0D10] transition-colors disabled:cursor-not-allowed"
+              className="vs-press h-[54px] w-full rounded-xl border-0 text-[15px] font-bold tracking-[0.04em] text-[#0B0D10] transition-colors disabled:cursor-not-allowed"
               style={{
                 background: soldOut ? "#2A313B" : added ? "#25D366" : size ? "#2E8BFF" : "#8A94A3",
                 color: soldOut ? "#8A94A3" : "#0B0D10",

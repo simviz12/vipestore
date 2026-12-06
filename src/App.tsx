@@ -169,27 +169,37 @@ export default function App() {
     document.getElementById("tienda")?.scrollIntoView({ behavior: "smooth" })
   }
 
-  // Prendas para el lookbook interactivo "Arma tu outfit"
+  // Prendas para el lookbook interactivo "Arma tu outfit" (sin duplicar referencias)
   const outfitPieces = useMemo(() => {
-    const hoodie = catalog.find((p) => inferCategory(p) === "Hoodies" && !isSoldOut(p)) ?? catalog[0]
-    const cargo = catalog.find((p) => inferCategory(p) === "Cargos" && !isSoldOut(p)) ?? catalog[1] ?? catalog[0]
-    const acc = catalog.find((p) => inferCategory(p) === "Accesorios" && !isSoldOut(p)) ?? catalog[2] ?? catalog[0]
+    const picked = new Set<string>()
+    const pick = (cat: Category) => {
+      const match =
+        catalog.find((p) => inferCategory(p) === cat && !isSoldOut(p) && !picked.has(p.id)) ??
+        catalog.find((p) => !isSoldOut(p) && !picked.has(p.id))
+      if (match) picked.add(match.id)
+      return match
+    }
+    const hoodie = pick("Hoodies")
+    const cargo = pick("Cargos")
+    const acc = pick("Accesorios")
     return [
       { product: hoodie, left: "44%", top: "24%", label: "Parte superior" },
       { product: cargo, left: "56%", top: "52%", label: "Pantalón" },
       { product: acc, left: "34%", top: "64%", label: "Accesorio" },
-    ].filter((x) => Boolean(x.product))
+    ].filter((x): x is { product: Product; left: string; top: string; label: string } => Boolean(x.product))
   }, [catalog])
 
   const handleExploreLooks = () => {
-    if (outfitPieces[activeHotspot]?.product) {
-      setSelectedProduct(outfitPieces[activeHotspot].product)
+    const activePiece = outfitPieces[activeHotspot]?.product ?? outfitPieces[0]?.product
+    if (activePiece) {
+      setSelectedProduct(activePiece)
     } else {
       document.getElementById("tienda")?.scrollIntoView({ behavior: "smooth" })
     }
   }
 
   const handleAddFullOutfit = () => {
+    let addedCount = 0
     outfitPieces.forEach(({ product }) => {
       if (!product || isSoldOut(product)) return
       const c = product.colors.find((x) => !x.soldOut) ?? product.colors[0]
@@ -198,10 +208,15 @@ export default function App() {
         product.sizes.find((x) => !x.soldOut)?.label ??
         "M"
       addToCart(product, c, s, 1)
+      addedCount += 1
     })
+    if (addedCount === 0) return
     setBump((b) => b + 1)
     const id = ++seqRef.current
-    setToast({ id, text: `Look completo (${outfitPieces.length} prendas) agregado` })
+    setToast({
+      id,
+      text: addedCount === 1 ? `${outfitPieces[0].product.name} agregado` : `Look completo (${addedCount} prendas) agregado`,
+    })
     schedule(() => {
       setToast((prev) => (prev && prev.id === id ? null : prev))
     }, 3400)
@@ -263,9 +278,11 @@ export default function App() {
             >
               Accesorios
             </button>
-            <a href="#outfit" className="whitespace-nowrap text-[#E8EAED] transition-colors hover:text-[#2E8BFF]">
-              Arma tu outfit
-            </a>
+            {outfitPieces.length > 0 && (
+              <a href="#outfit" className="whitespace-nowrap text-[#E8EAED] transition-colors hover:text-[#2E8BFF]">
+                Arma tu outfit
+              </a>
+            )}
           </nav>
 
           <div className="flex shrink-0 items-center gap-2.5">
@@ -526,8 +543,26 @@ export default function App() {
         </div>
 
         {/* Grid de Productos */}
-        {filteredProducts.length === 0 ? (
-          <div className="mx-4 border border-dashed border-[#3A424E] px-6 py-14 text-center sm:mx-0">
+        {catalog.length === 0 ? (
+          <div className="mx-4 rounded-2xl border border-dashed border-[#3A424E] bg-[#11151C]/70 px-6 py-16 text-center sm:mx-0">
+            <div className="font-mono text-[11px] tracking-[0.18em] text-[#2E8BFF]">PRÓXIMAMENTE</div>
+            <div className="mt-2 font-display text-[32px] leading-none text-[#F2F4F7] sm:text-[38px]">
+              NUEVA COLECCIÓN EN CAMINO
+            </div>
+            <p className="mx-auto mt-3 max-w-[440px] text-[14px] leading-relaxed text-[#9BA4B2]">
+              Estamos subiendo las prendas reales de este drop. Escríbenos directo por WhatsApp si quieres adelantos o atención personalizada.
+            </p>
+            <a
+              href={waDirect}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="vs-press mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-[#25D366] px-6 text-[14px] font-bold text-[#07130B] no-underline"
+            >
+              Hablar por WhatsApp
+            </a>
+          </div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="mx-4 rounded-2xl border border-dashed border-[#3A424E] px-6 py-14 text-center sm:mx-0">
             <div className="font-display text-[28px] text-[#F2F4F7]">NO ENCONTRAMOS PRENDAS</div>
             <p className="mt-2 text-[14px] text-[#8A94A3]">Prueba otra categoría o limpia el buscador.</p>
             <button
@@ -536,7 +571,7 @@ export default function App() {
                 setFilter("Todo")
                 setQuery("")
               }}
-              className="vs-press mt-5 h-11 bg-[#2E8BFF] px-6 text-[14px] font-bold text-[#0B0D10]"
+              className="vs-press mt-5 h-11 rounded-xl bg-[#2E8BFF] px-6 text-[14px] font-bold text-[#0B0D10]"
             >
               Ver todo el catálogo
             </button>
@@ -567,12 +602,14 @@ export default function App() {
                     ) : (
                       <span className="mt-auto font-mono text-[10px] text-[#8A94A3] sm:text-[12px]">[FOTO PRODUCTO]</span>
                     )}
-                    <span
-                      className="relative z-10 self-start bg-[#0B0D10]/90 px-2 py-1 font-mono text-[9px] tracking-[0.14em] text-[#F2F4F7] sm:px-2.5 sm:py-1 sm:text-[11px]"
-                      style={{ border: `1px solid ${soldOut ? "#E5484D" : "#2E8BFF"}` }}
-                    >
-                      {soldOut ? "AGOTADO" : p.tag || "NUEVO"}
-                    </span>
+                    {(soldOut || p.tag !== "") && (
+                      <span
+                        className="relative z-10 self-start bg-[#0B0D10]/90 px-2 py-1 font-mono text-[9px] tracking-[0.14em] text-[#F2F4F7] sm:px-2.5 sm:py-1 sm:text-[11px]"
+                        style={{ border: `1px solid ${soldOut ? "#E5484D" : "#2E8BFF"}` }}
+                      >
+                        {soldOut ? "AGOTADO" : p.tag || "NUEVO"}
+                      </span>
+                    )}
                   </button>
 
                   {/* Info producto */}
@@ -586,7 +623,12 @@ export default function App() {
                         {p.name}
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-1.5 text-[12px] text-[#8A94A3] sm:text-[13px]">
-                        <span className="truncate">{primaryColor?.name ?? "Negro"}</span>
+                        <span className="flex min-w-0 items-center gap-1.5 truncate">
+                          <span className="truncate">{primaryColor?.name ?? "Negro"}</span>
+                          {p.colors.length > 1 && (
+                            <span className="shrink-0 font-mono text-[10px] text-[#7FB5FF]">+{p.colors.length - 1}</span>
+                          )}
+                        </span>
                         <span className="shrink-0 font-mono text-[#F2F4F7] sm:hidden">{formatCOP(p.price)}</span>
                       </div>
                     </div>
@@ -621,110 +663,115 @@ export default function App() {
       </section>
 
       {/* ───────── ARMA TU OUTFIT (EL LOOK COMPLETO, EN UN CLIC) ───────── */}
-      <section id="outfit" className="mx-auto max-w-[1280px] px-4 pt-16 sm:px-6 sm:pt-24">
-        <div className="grid grid-cols-1 overflow-hidden border border-[#2A313B] bg-[#1A1E24] lg:grid-cols-2">
-          <div className="flex flex-col justify-center gap-5 p-7 sm:p-12 lg:p-14">
-            <div className="font-mono text-[13px] tracking-[0.2em] text-[#8A94A3]">
-              ARMA TU OUTFIT
-            </div>
-
-            <h2 className="m-0 font-display text-[44px] font-normal uppercase leading-[1.0] text-[#F2F4F7] sm:text-[56px]">
-              EL LOOK COMPLETO,
-              <br />
-              EN UN CLIC.
-            </h2>
-
-            <p className="m-0 max-w-[440px] text-[15px] leading-[1.55] text-[#B8BFCA] sm:text-[17px]">
-              Cada foto del lookbook tiene puntos sobre las prendas. Toca, elige talla y agrega todo el outfit junto.
-            </p>
-
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleExploreLooks}
-                className="vs-press inline-flex h-[52px] items-center justify-center border-0 bg-[#E8EAED] px-7 text-[15px] font-bold text-[#0B0D10] transition-colors hover:bg-white"
-              >
-                Explorar looks
-              </button>
-              <button
-                type="button"
-                onClick={handleAddFullOutfit}
-                className="vs-press inline-flex h-[52px] items-center justify-center border border-[#3A424E] bg-transparent px-6 text-[14px] font-semibold text-[#F2F4F7] transition-colors hover:border-[#2E8BFF] hover:text-[#2E8BFF]"
-              >
-                + Agregar todo el outfit
-              </button>
-            </div>
-          </div>
-
-          <div className="relative min-h-[420px] overflow-hidden bg-[#2A313B] sm:min-h-[480px] lg:min-h-[520px]">
-            <img
-              src={LOOKBOOK_BG}
-              alt="Lookbook Viper Store"
-              loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover object-top"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0D10]/85 via-transparent to-[#0B0D10]/20" />
-            <span className="absolute top-5 left-5 bg-[#0B0D10]/85 px-3 py-1.5 font-mono text-[11px] tracking-[0.15em] text-[#C3CAD4]">
-              LOOK 01 · COLECCIÓN
-            </span>
-
-            {/* 3 Hotspots interactivos */}
-            {outfitPieces.map((spot, idx) => {
-              const active = activeHotspot === idx
-              return (
-                <button
-                  key={spot.product.id + idx}
-                  type="button"
-                  aria-label={`Ver ${spot.product.name}`}
-                  onClick={() => setActiveHotspot(idx)}
-                  className="vs-hotspot absolute -mt-3.5 -ml-3.5 flex h-7 w-7 items-center justify-center rounded-full border-[3px] border-[#0B0D10] p-0 transition-transform"
-                  style={{
-                    left: spot.left,
-                    top: spot.top,
-                    background: active ? "#F2F4F7" : "#2E8BFF",
-                    transform: active ? "scale(1.25)" : "scale(1)",
-                  }}
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#0B0D10]" />
-                </button>
-              )
-            })}
-
-            {/* Tarjeta flotante de la prenda activa */}
-            {outfitPieces[activeHotspot]?.product && (
-              <div className="absolute right-4 bottom-4 left-4 flex items-center justify-between gap-3 border border-[#2A313B] bg-[#0B0D10]/95 p-4 backdrop-blur-sm">
-                <div className="min-w-0">
-                  <div className="font-mono text-[10px] tracking-[0.16em] text-[#2E8BFF]">
-                    {outfitPieces[activeHotspot].label.toUpperCase()}
-                  </div>
-                  <div className="mt-0.5 truncate text-[15px] font-semibold text-[#F2F4F7]">
-                    {outfitPieces[activeHotspot].product.name}
-                  </div>
-                  <div className="mt-0.5 font-mono text-[13px] text-[#C3CAD4]">
-                    {formatCOP(outfitPieces[activeHotspot].product.price)}
-                  </div>
+      {outfitPieces.length > 0 && (() => {
+        const currentSpot = outfitPieces[activeHotspot] ?? outfitPieces[0]
+        return (
+          <section id="outfit" className="mx-auto max-w-[1280px] px-4 pt-16 sm:px-6 sm:pt-24">
+            <div className="grid grid-cols-1 overflow-hidden border border-[#2A313B] bg-[#1A1E24] lg:grid-cols-2">
+              <div className="flex flex-col justify-center gap-5 p-7 sm:p-12 lg:p-14">
+                <div className="font-mono text-[13px] tracking-[0.2em] text-[#8A94A3]">
+                  ARMA TU OUTFIT
                 </div>
-                <div className="flex shrink-0 gap-2">
+
+                <h2 className="m-0 font-display text-[44px] font-normal uppercase leading-[1.0] text-[#F2F4F7] sm:text-[56px]">
+                  EL LOOK COMPLETO,
+                  <br />
+                  EN UN CLIC.
+                </h2>
+
+                <p className="m-0 max-w-[440px] text-[15px] leading-[1.55] text-[#B8BFCA] sm:text-[17px]">
+                  Cada foto del lookbook tiene puntos sobre las prendas. Toca, elige talla y agrega todo el outfit junto.
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setSelectedProduct(outfitPieces[activeHotspot].product)}
-                    className="vs-press h-10 border border-[#3A424E] bg-transparent px-3.5 text-[12px] font-semibold text-[#F2F4F7]"
+                    onClick={handleExploreLooks}
+                    className="vs-press inline-flex h-[52px] items-center justify-center border-0 bg-[#E8EAED] px-7 text-[15px] font-bold text-[#0B0D10] transition-colors hover:bg-white"
                   >
-                    Ver detalles
+                    Explorar looks
                   </button>
                   <button
                     type="button"
-                    onClick={(e) => handleQuickAdd(outfitPieces[activeHotspot].product, e)}
-                    className="vs-press h-10 border-0 bg-[#2E8BFF] px-4 text-[12px] font-bold text-[#0B0D10]"
+                    onClick={handleAddFullOutfit}
+                    className="vs-press inline-flex h-[52px] items-center justify-center border border-[#3A424E] bg-transparent px-6 text-[14px] font-semibold text-[#F2F4F7] transition-colors hover:border-[#2E8BFF] hover:text-[#2E8BFF]"
                   >
-                    + Agregar
+                    + Agregar todo el outfit
                   </button>
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      </section>
+
+              <div className="relative min-h-[420px] overflow-hidden bg-[#2A313B] sm:min-h-[480px] lg:min-h-[520px]">
+                <img
+                  src={LOOKBOOK_BG}
+                  alt="Lookbook Viper Store"
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover object-top"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0D10]/85 via-transparent to-[#0B0D10]/20" />
+                <span className="absolute top-5 left-5 bg-[#0B0D10]/85 px-3 py-1.5 font-mono text-[11px] tracking-[0.15em] text-[#C3CAD4]">
+                  LOOK 01 · COLECCIÓN
+                </span>
+
+                {/* Hotspots interactivos */}
+                {outfitPieces.map((spot, idx) => {
+                  const active = (outfitPieces[activeHotspot] ? activeHotspot : 0) === idx
+                  return (
+                    <button
+                      key={spot.product.id + idx}
+                      type="button"
+                      aria-label={`Ver ${spot.product.name}`}
+                      onClick={() => setActiveHotspot(idx)}
+                      className="vs-hotspot absolute -mt-3.5 -ml-3.5 flex h-7 w-7 items-center justify-center rounded-full border-[3px] border-[#0B0D10] p-0 transition-transform"
+                      style={{
+                        left: spot.left,
+                        top: spot.top,
+                        background: active ? "#F2F4F7" : "#2E8BFF",
+                        transform: active ? "scale(1.25)" : "scale(1)",
+                      }}
+                    >
+                      <span className="h-2 w-2 rounded-full bg-[#0B0D10]" />
+                    </button>
+                  )
+                })}
+
+                {/* Tarjeta flotante de la prenda activa */}
+                {currentSpot?.product && (
+                  <div className="absolute right-4 bottom-4 left-4 flex items-center justify-between gap-3 border border-[#2A313B] bg-[#0B0D10]/95 p-4 backdrop-blur-sm">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[10px] tracking-[0.16em] text-[#2E8BFF]">
+                        {currentSpot.label.toUpperCase()}
+                      </div>
+                      <div className="mt-0.5 truncate text-[15px] font-semibold text-[#F2F4F7]">
+                        {currentSpot.product.name}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[13px] text-[#C3CAD4]">
+                        {formatCOP(currentSpot.product.price)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProduct(currentSpot.product)}
+                        className="vs-press h-10 border border-[#3A424E] bg-transparent px-3.5 text-[12px] font-semibold text-[#F2F4F7]"
+                      >
+                        Ver detalles
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleQuickAdd(currentSpot.product, e)}
+                        className="vs-press h-10 border-0 bg-[#2E8BFF] px-4 text-[12px] font-bold text-[#0B0D10]"
+                      >
+                        + Agregar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )
+      })()}
 
       {/* ───────── Footer con marca de agua gigante ───────── */}
       <footer className={`mx-auto max-w-[1280px] px-4 pt-16 sm:px-6 sm:pt-24 ${showMobileBar ? "pb-28 sm:pb-12" : "pb-12"}`}>
@@ -762,9 +809,6 @@ export default function App() {
             </button>
             <a href={waDirect} target="_blank" rel="noopener noreferrer" className="text-[#8A94A3] no-underline hover:text-[#F2F4F7]">
               Contacto ({WHATSAPP_DISPLAY})
-            </a>
-            <a href="#/admin" className="text-[#8A94A3] no-underline hover:text-[#2E8BFF]">
-              Panel
             </a>
           </div>
           <div className="flex items-center gap-6">

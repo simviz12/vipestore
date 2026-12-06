@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto"
 import { Redis } from "@upstash/redis"
 
 export const CATALOG_KEY = "viper:catalog:v1"
-const MAX_FAILS = 8
+const MAX_FAILS = 5
 const LOCK_SECONDS = 15 * 60
 
 /** Cliente de Redis (Upstash, desde el Marketplace de Vercel). null si no está configurado. */
@@ -15,7 +15,11 @@ export function db(): Redis | null {
 export const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex, nofollow",
+    },
   })
 
 const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") || "anon").split(",")[0].trim()
