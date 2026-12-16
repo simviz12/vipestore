@@ -2,7 +2,17 @@ import { useSyncExternalStore } from "react"
 import { FREE_SHIPPING_FROM, WHATSAPP_NUMBER } from "@/config"
 
 /* ───────── Tipos ───────── */
-export const CATEGORIES = ["Hoodies", "Cargos", "Camisetas", "Accesorios"] as const
+export const CATEGORIES = [
+  "Hoodies",
+  "Pantalones",
+  "Camisetas",
+  "Chaquetas",
+  "Conjuntos",
+  "Gorras",
+  "Relojes",
+  "Carrieles",
+  "Accesorios",
+] as const
 export type Category = (typeof CATEGORIES)[number]
 
 export type SizeOption = { label: string; soldOut?: boolean }
@@ -16,6 +26,19 @@ export type Product = {
   category?: Category | string
   sizes: SizeOption[]
   colors: ColorVariant[]
+}
+export type LookbookHotspot = {
+  id: string
+  x: number
+  y: number
+  label: string
+  productId: string
+}
+export type LookbookSlide = {
+  id: string
+  badge: string
+  image: string
+  hotspots: LookbookHotspot[]
 }
 export type CartItem = {
   key: string
@@ -76,16 +99,23 @@ export const isSoldOut = (p: Product) => p.colors.every((c) => c.soldOut) || p.s
 
 export function inferCategory(p: Product): Category {
   const c = p.category
-  if (c === "Hoodies" || c === "Cargos" || c === "Camisetas" || c === "Accesorios") return c
+  if (c === "Cargos") return "Pantalones"
+  if (c && (CATEGORIES as readonly string[]).includes(c)) return c as Category
   const n = (p.name + " " + p.description).toLowerCase()
-  if (/cargo|pantal|jean|jogger|short/.test(n)) return "Cargos"
+  if (/pantal|cargo|jean|jogger|short/.test(n)) return "Pantalones"
+  if (/chaquet|jacket|bomber|rompeviento/.test(n)) return "Chaquetas"
+  if (/conjunt|sudadera|set\b/.test(n)) return "Conjuntos"
+  if (/gorra|visera|\bcap\b/.test(n)) return "Gorras"
+  if (/reloj|watch/.test(n)) return "Relojes"
+  if (/carriel|bolso|canguro|mochila|bandolera|riñonera/.test(n)) return "Carrieles"
   if (/tee|camiset|playera|polo/.test(n)) return "Camisetas"
-  if (/gorra|bolso|canguro|cadena|anillo|gafa|media|accesor|mochila/.test(n)) return "Accesorios"
+  if (/cadena|anillo|gafa|media|accesor/.test(n)) return "Accesorios"
   return "Hoodies"
 }
 
-/** Catálogo Viper Store inicial (vacío hasta que se publiquen prendas desde el panel privado). */
+/** Catálogo y Lookbook inicial (vacíos hasta que se publiquen desde el panel privado). */
 export const SEED: Product[] = []
+export const SEED_LOOKBOOK: LookbookSlide[] = []
 
 /* ───────── Almacén persistente (localStorage) ───────── */
 function createStore<T>(key: string, initial: T) {
@@ -128,6 +158,7 @@ function createStore<T>(key: string, initial: T) {
 }
 
 export const catalogStore = createStore<Product[]>("viper.catalog.v3", SEED)
+export const lookbookStore = createStore<LookbookSlide[]>("viper.lookbook.v1", SEED_LOOKBOOK)
 export const cartStore = createStore<CartItem[]>("viper.cart.v3", [])
 export const favoritesStore = createStore<string[]>("viper.favs.v1", [])
 export const dropListStore = createStore<string[]>("viper.droplist.v1", [])
@@ -142,6 +173,7 @@ export const customerStore = createStore<Customer>("viper.customer.v2", {
 })
 
 export const useCatalog = () => useSyncExternalStore(catalogStore.subscribe, catalogStore.get)
+export const useLookbook = () => useSyncExternalStore(lookbookStore.subscribe, lookbookStore.get)
 export const useCart = () => useSyncExternalStore(cartStore.subscribe, cartStore.get)
 export const useFavorites = () => useSyncExternalStore(favoritesStore.subscribe, favoritesStore.get)
 

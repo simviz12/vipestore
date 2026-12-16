@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto"
 import { Redis } from "@upstash/redis"
 
 export const CATALOG_KEY = "viper:catalog:v1"
+export const LOOKBOOK_KEY = "viper:lookbook:v1"
 const MAX_FAILS = 5
 const LOCK_SECONDS = 15 * 60
 
@@ -76,6 +77,33 @@ export function validateCatalog(data: unknown): string | null {
       if (!isStr(c?.id, 80) || !isStr(c.name, 60) || !isStr(c.hex, 20)) return `Color inválido en ${label}.`
       if (!Array.isArray(c.images) || c.images.length > 12 || !c.images.every(isUrl))
         return `Las fotos del color “${String(c.name)}” en ${label} deben ser enlaces válidos (máximo 12).`
+    }
+  }
+  return null
+}
+
+/** Valida los looks y puntos de "Arma tu outfit" antes de guardarlos. */
+export function validateLookbook(data: unknown): string | null {
+  if (!Array.isArray(data)) return "El lookbook debe ser una lista."
+  if (data.length > 12) return "Máximo 12 looks."
+  for (const slide of data as Record<string, unknown>[]) {
+    if (!isStr(slide?.id, 80) || !slide.id) return "Falta el id de un look."
+    if (!isStr(slide.badge, 60)) return "Etiqueta inválida en el look."
+    if (typeof slide.image !== "string" || (slide.image !== "" && !isUrl(slide.image))) {
+      return "La foto del look debe ser un enlace válido."
+    }
+    if (!Array.isArray(slide.hotspots) || slide.hotspots.length > 20) {
+      return "Máximo 20 puntos por look."
+    }
+    if (slide.hotspots.length > 0 && !slide.image) {
+      return "Sube una foto para el look antes de guardar puntos."
+    }
+    for (const spot of slide.hotspots as Record<string, unknown>[]) {
+      if (!isStr(spot?.id, 80) || !spot.id) return "Falta el id de un punto."
+      if (typeof spot.x !== "number" || spot.x < 0 || spot.x > 100) return "Posición X inválida en un punto."
+      if (typeof spot.y !== "number" || spot.y < 0 || spot.y > 100) return "Posición Y inválida en un punto."
+      if (!isStr(spot.label, 60) || !spot.label.trim()) return "Cada punto debe tener un nombre de sección."
+      if (!isStr(spot.productId, 80) || !spot.productId) return "Cada punto debe tener un producto seleccionado."
     }
   }
   return null

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react"
-import { catalogStore, type Product } from "./store"
+import { catalogStore, lookbookStore, type LookbookSlide, type Product } from "./store"
 
 /**
  * Conexión con el servidor (funciones de Vercel en /api).
@@ -70,9 +70,14 @@ export function syncCatalog(force = false) {
       const res = await fetch("/api/catalog", { cache: "no-store" })
       const type = res.headers.get("content-type") || ""
       if (!res.ok || !type.includes("application/json")) return setMode("local")
-      const data = (await res.json()) as { configured: boolean; products: Product[] | null }
+      const data = (await res.json()) as {
+        configured: boolean
+        products: Product[] | null
+        lookbook?: LookbookSlide[] | null
+      }
       if (!data.configured) return setMode("local")
       if (Array.isArray(data.products)) catalogStore.set(data.products)
+      if (Array.isArray(data.lookbook)) lookbookStore.set(data.lookbook)
       setMode("remote")
     } catch {
       setMode("local")
@@ -133,6 +138,23 @@ export async function saveCatalog(next: Product[]) {
   }
   if (!catalogStore.set(next)) {
     throw new ApiError("El navegador alcanzó su límite de almacenamiento local. Usa enlaces https:// o menos fotos por prenda.")
+  }
+}
+
+/** Guarda el lookbook ("Arma tu outfit") completo. En modo remoto lo publica para todos. */
+export async function saveLookbook(next: LookbookSlide[]) {
+  await syncCatalog()
+  if (mode === "remote") {
+    await call("/api/catalog", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lookbook: next }),
+    })
+    lookbookStore.set(next)
+    return
+  }
+  if (!lookbookStore.set(next)) {
+    throw new ApiError("El navegador alcanzó su límite de almacenamiento local. Usa una imagen más liviana o un enlace https://.")
   }
 }
 

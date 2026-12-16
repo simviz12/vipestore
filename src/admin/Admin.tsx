@@ -15,6 +15,7 @@ import {
   PackageX,
   Plus,
   Search,
+  Sparkles,
   Star,
   Trash2,
   Upload,
@@ -28,6 +29,7 @@ import {
   isSoldOut,
   uid,
   useCatalog,
+  useLookbook,
   type Category,
   type ColorVariant,
   type Product,
@@ -46,6 +48,7 @@ import {
   validateImportedCatalog,
 } from "@/lib/api"
 import { Logo } from "@/components/site/logo"
+import { LookbookEditor } from "./LookbookEditor"
 
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "ÚNICA"] as const
 const TAG_OPTIONS = [
@@ -279,8 +282,10 @@ function PinGate({ onOk }: { onOk: () => void }) {
 
 function CatalogPanel({ onLock }: { onLock: () => void }) {
   const catalog = useCatalog()
+  const lookbook = useLookbook()
   const mode = useMode()
   const caps = useCapabilities()
+  const [tab, setTab] = useState<"catalog" | "lookbook">("catalog")
 
   const [form, setForm] = useState<FormState>(createBlankForm)
   const [customSizeInput, setCustomSizeInput] = useState("")
@@ -735,11 +740,15 @@ function CatalogPanel({ onLock }: { onLock: () => void }) {
 
       <div className="mx-auto max-w-[1360px] px-5 pt-8 pb-16 sm:px-6">
         {/* Encabezado + Métricas */}
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1.5">
-            <h1 className="m-0 font-display text-[44px] font-normal leading-none sm:text-[52px]">CATÁLOGO</h1>
+            <h1 className="m-0 font-display text-[44px] font-normal leading-none sm:text-[52px]">
+              {tab === "catalog" ? "CATÁLOGO" : "ARMA TU OUTFIT"}
+            </h1>
             <div className="text-[14px] text-[#B8BFCA] sm:text-[15px]">
-              Gestiona prendas, variantes de color, galería de fotos y disponibilidad de tallas en tiempo real.
+              {tab === "catalog"
+                ? "Gestiona prendas, variantes de color, galería de fotos y disponibilidad de tallas en tiempo real."
+                : "Sube tus fotos de outfit, fija los puntos sobre cada prenda y selecciona el producto que representa."}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3">
@@ -762,15 +771,52 @@ function CatalogPanel({ onLock }: { onLock: () => void }) {
           </div>
         </div>
 
-        {notice && (
-          <div role="status" className="vs-item mb-6 flex items-center gap-2 rounded-xl border border-[#2E8BFF]/40 bg-[#16243A] px-4 py-3 text-[14px] text-[#F2F4F7]">
-            <Check className="h-4 w-4 shrink-0 text-[#2E8BFF]" />
-            <span>{notice}</span>
-          </div>
-        )}
+        {/* Pestañas: Catálogo vs Arma tu outfit (Lookbook) */}
+        <div className="mb-7 flex flex-wrap gap-2 border-b border-white/[0.08] pb-4">
+          <button
+            type="button"
+            onClick={() => setTab("catalog")}
+            className="vs-press inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] font-semibold"
+            style={
+              tab === "catalog"
+                ? { borderColor: "#2E8BFF", background: "rgba(46, 139, 255, 0.16)", color: "#F2F4F7" }
+                : { borderColor: "#2E3644", background: "#141922", color: "#9BA4B2" }
+            }
+          >
+            <span>Prendas del catálogo</span>
+            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-[#C3CAD4]">{catalog.length}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("lookbook")}
+            className="vs-press inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] font-semibold"
+            style={
+              tab === "lookbook"
+                ? { borderColor: "#2E8BFF", background: "rgba(46, 139, 255, 0.16)", color: "#F2F4F7" }
+                : { borderColor: "#2E3644", background: "#141922", color: "#9BA4B2" }
+            }
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#2E8BFF]" />
+            <span>Arma tu outfit (Lookbook)</span>
+            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-[#C3CAD4]">
+              {lookbook.reduce((sum, l) => sum + l.hotspots.length, 0)} pts
+            </span>
+          </button>
+        </div>
 
-        {/* Layout 2 Columnas */}
-        <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[440px_minmax(0,1fr)]">
+        {tab === "lookbook" ? (
+          <LookbookEditor onGoCatalog={() => setTab("catalog")} />
+        ) : (
+          <>
+            {notice && (
+              <div role="status" className="vs-item mb-6 flex items-center gap-2 rounded-xl border border-[#2E8BFF]/40 bg-[#16243A] px-4 py-3 text-[14px] text-[#F2F4F7]">
+                <Check className="h-4 w-4 shrink-0 text-[#2E8BFF]" />
+                <span>{notice}</span>
+              </div>
+            )}
+
+            {/* Layout 2 Columnas */}
+            <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[440px_minmax(0,1fr)]">
           {/* Izquierda: Formulario Completo Nuevo / Editar Producto */}
           <form
             onSubmit={handleSubmit}
@@ -1505,6 +1551,8 @@ function CatalogPanel({ onLock }: { onLock: () => void }) {
             )}
           </div>
         </div>
+          </>
+        )}
       </div>
     </div>
   )

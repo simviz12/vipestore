@@ -65,7 +65,7 @@ export function InfoModal({ type, onClose }: { type: InfoModalType; onClose: () 
                       <th className="px-3 py-2.5">TALLA</th>
                       <th className="px-3 py-2.5">PECHO (cm)</th>
                       <th className="px-3 py-2.5">LARGO (cm)</th>
-                      <th className="px-3 py-2.5">CARGO CINTURA</th>
+                      <th className="px-3 py-2.5">PANTALÓN CINTURA</th>
                     </tr>
                   </thead>
                   <tbody>
