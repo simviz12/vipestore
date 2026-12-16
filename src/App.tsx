@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { MapPin, RefreshCw, Ruler, Truck } from "lucide-react"
 import {
   FREE_SHIPPING_FROM,
   INSTAGRAM_URL,
+  STORE_CITY,
+  STORE_NEIGHBORHOOD,
   TIKTOK_URL,
   WHATSAPP_DISPLAY,
   WHATSAPP_NUMBER,
@@ -42,6 +45,33 @@ const CATEGORY_TILES: { num: string; label: string; cat: Category; img: string; 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 
 const LOOKBOOK_BG = "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=900&h=1100&fit=crop&q=80"
+
+function WhatsAppIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M4 20l1.3-4A8 8 0 1 1 8.4 19z" />
+      <path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.8-1-1 .9a4 4 0 0 1-2.4-2.4l.9-1-1-1.8z" />
+    </svg>
+  )
+}
+
+function InstagramIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+    </svg>
+  )
+}
+
+function TikTokIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.73a8.19 8.19 0 0 0 4.76 1.52V6.8a4.84 4.84 0 0 1-1-.11z" />
+    </svg>
+  )
+}
 
 export default function App() {
   const catalog = useCatalog()
@@ -233,7 +263,7 @@ export default function App() {
         <div className="vs-marquee">
           {[0, 1, 2, 3].map((k) => (
             <span key={k} className="pr-10 sm:pr-12">
-              ROPA TAN CHIMBA QUE NO SE REPITE ✦ ENVÍO GRATIS DESDE {formatCOP(FREE_SHIPPING_FROM)} ✦ PEDIDOS POR WHATSAPP {WHATSAPP_DISPLAY} ✦ LOCAL SUPPORT LOCAL ✦ MEDELLÍN · ENVÍOS A TODA COLOMBIA ✦
+              ROPA TAN CHIMBA QUE NO SE REPITE ✦ ENVÍO GRATIS DESDE {formatCOP(FREE_SHIPPING_FROM)} ✦ PEDIDOS POR WHATSAPP {WHATSAPP_DISPLAY} ✦ LOCAL SUPPORT LOCAL ✦ PASTO, NARIÑO · ENVÍOS A TODA COLOMBIA ✦
             </span>
           ))}
         </div>
@@ -414,7 +444,7 @@ export default function App() {
           <div className="flex min-w-0 max-w-[720px] flex-col gap-5 md:gap-6">
             <div className="inline-flex w-fit items-center gap-2 border border-[#2E8BFF]/40 bg-[#0B0D10]/80 px-3 py-1.5 font-mono text-[11px] font-medium tracking-[0.16em] text-[#F2F4F7] backdrop-blur-sm">
               <span className="h-2 w-2 rounded-full bg-[#2E8BFF] animate-pulse" />
-              VIPER STORE · STREETWEAR COLOMBIANO
+              VIPER STORE · {STORE_CITY.toUpperCase()}
             </div>
 
             <h1 className="m-0 font-display text-[54px] font-normal leading-[0.98] tracking-[0.01em] text-[#F2F4F7] sm:text-[78px] lg:text-[106px]">
@@ -441,9 +471,10 @@ export default function App() {
                 href={waDirect}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="vs-press inline-flex h-[52px] items-center justify-center border border-[#3A424E] bg-[#1A1E24]/90 px-6 text-[14px] font-semibold text-[#F2F4F7] no-underline backdrop-blur-sm hover:border-[#25D366] hover:text-[#25D366]"
+                className="vs-press inline-flex h-[52px] items-center justify-center gap-2 border border-[#3A424E] bg-[#1A1E24]/90 px-6 text-[14px] font-semibold text-[#F2F4F7] no-underline backdrop-blur-sm hover:border-[#25D366] hover:text-[#25D366]"
               >
-                WhatsApp ({WHATSAPP_DISPLAY})
+                <WhatsAppIcon size={18} />
+                <span>WhatsApp ({WHATSAPP_DISPLAY})</span>
               </a>
             </div>
           </div>
@@ -556,9 +587,10 @@ export default function App() {
               href={waDirect}
               target="_blank"
               rel="noopener noreferrer"
-              className="vs-press mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-[#25D366] px-6 text-[14px] font-bold text-[#07130B] no-underline"
+              className="vs-press mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-6 text-[14px] font-bold text-[#07130B] no-underline"
             >
-              Hablar por WhatsApp
+              <WhatsAppIcon size={18} />
+              <span>Hablar por WhatsApp</span>
             </a>
           </div>
         ) : filteredProducts.length === 0 ? (
@@ -784,42 +816,68 @@ export default function App() {
           </div>
         </div>
 
-        <div className="mt-7 flex flex-wrap items-center justify-between gap-6 border-t border-[#2A313B] pt-6 text-[13px] text-[#8A94A3] sm:text-[14px]">
+        <div className="mt-7 flex flex-col justify-between gap-6 border-t border-[#2A313B] pt-6 text-[13px] text-[#8A94A3] sm:text-[14px] lg:flex-row lg:items-center">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <button
               type="button"
               onClick={() => setInfoModal("shipping")}
-              className="border-0 bg-transparent p-0 text-[13px] text-[#8A94A3] hover:text-[#F2F4F7] sm:text-[14px]"
+              className="inline-flex items-center gap-2 border-0 bg-transparent p-0 text-[13px] text-[#8A94A3] hover:text-[#F2F4F7] sm:text-[14px]"
             >
-              Envíos
+              <Truck className="h-4 w-4 text-[#2E8BFF]" />
+              <span>Envíos</span>
             </button>
             <button
               type="button"
               onClick={() => setInfoModal("returns")}
-              className="border-0 bg-transparent p-0 text-[13px] text-[#8A94A3] hover:text-[#F2F4F7] sm:text-[14px]"
+              className="inline-flex items-center gap-2 border-0 bg-transparent p-0 text-[13px] text-[#8A94A3] hover:text-[#F2F4F7] sm:text-[14px]"
             >
-              Cambios y devoluciones
+              <RefreshCw className="h-4 w-4 text-[#2E8BFF]" />
+              <span>Cambios y devoluciones</span>
             </button>
             <button
               type="button"
               onClick={() => setInfoModal("sizes")}
-              className="border-0 bg-transparent p-0 text-[13px] text-[#8A94A3] hover:text-[#F2F4F7] sm:text-[14px]"
+              className="inline-flex items-center gap-2 border-0 bg-transparent p-0 text-[13px] text-[#8A94A3] hover:text-[#F2F4F7] sm:text-[14px]"
             >
-              Guía de tallas
+              <Ruler className="h-4 w-4 text-[#2E8BFF]" />
+              <span>Guía de tallas</span>
             </button>
-            <a href={waDirect} target="_blank" rel="noopener noreferrer" className="text-[#8A94A3] no-underline hover:text-[#F2F4F7]">
-              Contacto ({WHATSAPP_DISPLAY})
-            </a>
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-[#C3CAD4] sm:text-[14px]">
+              <MapPin className="h-4 w-4 text-[#2E8BFF]" />
+              <span>{STORE_CITY} · {STORE_NEIGHBORHOOD}</span>
+            </span>
           </div>
-          <div className="flex items-center gap-6">
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href={waDirect}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="vs-press inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#141922] px-3.5 py-2 text-[13px] font-medium text-[#E8EAED] no-underline transition-colors hover:border-[#25D366]/60 hover:text-[#25D366]"
+            >
+              <WhatsAppIcon size={16} />
+              <span>WhatsApp · {WHATSAPP_DISPLAY}</span>
+            </a>
             {INSTAGRAM_URL && (
-              <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="text-[#8A94A3] no-underline hover:text-[#F2F4F7]">
-                Instagram
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="vs-press inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#141922] px-3.5 py-2 text-[13px] font-medium text-[#E8EAED] no-underline transition-colors hover:border-[#E1306C]/60 hover:text-white"
+              >
+                <InstagramIcon size={16} />
+                <span>Instagram</span>
               </a>
             )}
             {TIKTOK_URL && (
-              <a href={TIKTOK_URL} target="_blank" rel="noopener noreferrer" className="text-[#8A94A3] no-underline hover:text-[#F2F4F7]">
-                TikTok
+              <a
+                href={TIKTOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="vs-press inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#141922] px-3.5 py-2 text-[13px] font-medium text-[#E8EAED] no-underline transition-colors hover:border-[#2E8BFF]/60 hover:text-white"
+              >
+                <TikTokIcon size={15} />
+                <span>TikTok</span>
               </a>
             )}
           </div>

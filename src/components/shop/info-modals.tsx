@@ -99,7 +99,7 @@ export function InfoModal({ type, onClose }: { type: InfoModalType; onClose: () 
               <div className="space-y-2.5">
                 <div className="rounded-xl border border-white/[0.06] bg-[#141922] p-3.5">
                   <div className="font-semibold text-[#F2F4F7]">Envío a domicilio</div>
-                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Entrega mismo día o siguiente día hábil en Medellín. Puedes pagar por Nequi / transferencia o pago contraentrega al recibir.</div>
+                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Entrega mismo día o siguiente día hábil en Pasto. Puedes pagar por Nequi / transferencia o pago contraentrega al recibir.</div>
                 </div>
                 <div className="rounded-xl border border-white/[0.06] bg-[#141922] p-3.5">
                   <div className="font-semibold text-[#F2F4F7]">Envíos nacionales</div>
@@ -107,7 +107,7 @@ export function InfoModal({ type, onClose }: { type: InfoModalType; onClose: () 
                 </div>
                 <div className="rounded-xl border border-white/[0.06] bg-[#141922] p-3.5">
                   <div className="font-semibold text-[#F2F4F7]">Recoger en tienda</div>
-                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Separas tu prenda por WhatsApp y pasas directo por nuestra tienda sin costo de envío. Pagas en tienda o por transferencia previa.</div>
+                  <div className="mt-0.5 text-[13px] text-[#8A94A3]">Separas tu prenda por WhatsApp y pasas directo por nuestro local en Pasto, Nariño (Barrio Mercedario) sin costo de envío. Pagas en tienda o por transferencia previa.</div>
                 </div>
               </div>
             </>
@@ -132,9 +132,13 @@ export function InfoModal({ type, onClose }: { type: InfoModalType; onClose: () 
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="vs-press flex h-12 flex-1 items-center justify-center rounded-xl bg-[#25D366] font-semibold text-[14px] text-[#0B0D10] no-underline"
+            className="vs-press flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] font-semibold text-[14px] text-[#0B0D10] no-underline"
           >
-            Hablar por WhatsApp
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+              <path d="M4 20l1.3-4A8 8 0 1 1 8.4 19z" />
+              <path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.8-1-1 .9a4 4 0 0 1-2.4-2.4l.9-1-1-1.8z" />
+            </svg>
+            <span>Hablar por WhatsApp</span>
           </a>
           <button
             type="button"

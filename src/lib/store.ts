@@ -178,7 +178,7 @@ export const clearCart = () => cartStore.set([])
 export const cartTotal = (items: CartItem[]) => items.reduce((s, i) => s + i.price * i.qty, 0)
 export const cartCount = (items: CartItem[]) => items.reduce((s, i) => s + i.qty, 0)
 
-/* ───────── WhatsApp (573217214397) ───────── */
+/* ───────── WhatsApp (573503155239) ───────── */
 export function buildWhatsAppMessage(items: CartItem[], rawCustomer: Customer) {
   const c = normalizeCustomer(rawCustomer)
   const now = new Date()
@@ -193,7 +193,7 @@ export function buildWhatsAppMessage(items: CartItem[], rawCustomer: Customer) {
 
   const shippingSummary =
     c.ship === "Recoger en tienda"
-      ? "Sin costo (recoges en tienda)"
+      ? "Sin costo (recoges en Pasto · Barrio Mercedario)"
       : qualifiesFreeShipping
         ? `Gratis (supera ${formatCOP(FREE_SHIPPING_FROM)})`
         : "Por confirmar según ciudad"

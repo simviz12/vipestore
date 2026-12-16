@@ -40,8 +40,8 @@ const NEAR_BUILDINGS = [
 ]
 
 const SHIP_OPTIONS: { value: ShippingMethod; label: string; hint: string }[] = [
-  { value: "Envío a domicilio", label: "Envío a domicilio", hint: "Medellín o envío nacional" },
-  { value: "Recoger en tienda", label: "Recoger en tienda", hint: "Sin costo · Retiro directo" },
+  { value: "Envío a domicilio", label: "Envío a domicilio", hint: "Pasto o envío nacional" },
+  { value: "Recoger en tienda", label: "Recoger en tienda", hint: "Pasto · Barrio Mercedario (sin costo)" },
 ]
 
 function WhatsAppIcon({ size = 22 }: { size?: number }) {
@@ -554,7 +554,7 @@ export function CheckoutFlow({
                       autoComplete="address-level2"
                       value={form.city}
                       onChange={(e) => updateField("city", e.target.value)}
-                      placeholder="Medellín"
+                      placeholder="Pasto"
                       className="vp-in h-11 w-full rounded-xl border border-[#2C3442] bg-[#0B0D10]/90 px-3.5 text-[15px] text-[#F2F4F7] placeholder:text-[#667080]"
                     />
                   </div>
@@ -577,7 +577,7 @@ export function CheckoutFlow({
                 <div className="flex items-start gap-2.5 rounded-xl border border-[#2E8BFF]/25 bg-[#122036]/60 px-3.5 py-3 text-[12.5px] leading-relaxed text-[#C9D7EB]">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#2E8BFF]" />
                   <span>
-                    <strong className="text-[#F2F4F7]">Retiro en tienda (Medellín):</strong> separas tu prenda y te confirmamos dirección exacta y horario por WhatsApp.
+                    <strong className="text-[#F2F4F7]">Retiro en tienda · Pasto, Nariño (Barrio Mercedario):</strong> separas tu prenda y te confirmamos punto exacto y horario por WhatsApp.
                   </span>
                 </div>
               )}
