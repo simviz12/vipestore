@@ -85,6 +85,7 @@ export function LookbookEditor({ onGoCatalog }: { onGoCatalog: () => void }) {
   const [draggingFile, setDraggingFile] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
@@ -93,14 +94,21 @@ export function LookbookEditor({ onGoCatalog }: { onGoCatalog: () => void }) {
   const draggingSpotRef = useRef<{ id: string; moved: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  // Sincroniza si llega un lookbook remoto y el usuario aún no editó
+  // Sincroniza cuando llega el lookbook publicado y el editor no tiene cambios sin guardar.
+  // También aplica una lista vacía, para que un look ya borrado no vuelva a pintarse.
   useEffect(() => {
-    if (dirty) return
-    if (savedLookbook.length > 0) {
-      setSlides(cloneSlides(savedLookbook))
-      setSelectedSpotId((curr) => curr ?? savedLookbook[0]?.hotspots[0]?.id ?? null)
+    if (dirty || removing) return
+    if (savedLookbook.length === 0) {
+      setSlides((curr) => {
+        const onlyBlankDraft = curr.length === 1 && !curr[0].image && curr[0].hotspots.length === 0
+        return onlyBlankDraft ? curr : [createEmptySlide(0)]
+      })
+      setSelectedSpotId(null)
+      return
     }
-  }, [savedLookbook, dirty])
+    setSlides(cloneSlides(savedLookbook))
+    setSelectedSpotId((curr) => curr ?? savedLookbook[0]?.hotspots[0]?.id ?? null)
+  }, [savedLookbook, dirty, removing])
 
   const activeSlide = slides[activeSlideIdx] ?? slides[0]
   const selectedSpot = activeSlide?.hotspots.find((h) => h.id === selectedSpotId) ?? null
@@ -282,51 +290,108 @@ export function LookbookEditor({ onGoCatalog }: { onGoCatalog: () => void }) {
     setClickMode("add")
   }
 
-  const handleRemoveSlide = (idx: number) => {
-    setDirty(true)
-    if (slides.length <= 1) {
-      setSlides([createEmptySlide(0)])
-      setActiveSlideIdx(0)
-      setSelectedSpotId(null)
-      return
+  const normalizeSlide = (s: LookbookSlide, idx: number): LookbookSlide => ({
+    id: s.id || `look-${uid()}`,
+    badge: s.badge.trim() || `LOOK ${String(idx + 1).padStart(2, "0")} · COLECCIÓN`,
+    image: s.image.trim(),
+    hotspots: s.hotspots.map((h) => ({
+      id: h.id || `pt-${uid()}`,
+      x: clampPct(h.x),
+      y: clampPct(h.y),
+      label: h.label.trim() || "Prenda",
+      productId: h.productId,
+    })),
+  })
+
+  const slideProblem = (s: LookbookSlide): string | null => {
+    if (!s.image && s.hotspots.length === 0) return null
+    if (!s.image) return `El look “${s.badge}” tiene puntos pero le falta la foto.`
+    if (s.hotspots.length === 0) {
+      return `Agrega al menos 1 punto sobre la foto de “${s.badge}” (o quita el look si aún no lo vas a mostrar).`
     }
-    const next = slides.filter((_, i) => i !== idx)
-    const nextIdx = Math.min(activeSlideIdx, next.length - 1)
+    const missingProduct = s.hotspots.find((h) => !h.productId || !catalog.some((p) => p.id === h.productId))
+    if (missingProduct) {
+      return `El punto “${missingProduct.label}” en “${s.badge}” necesita tener un producto seleccionado.`
+    }
+    return null
+  }
+
+  /** Looks listos para publicar. Un borrador a medias no bloquea el borrado de otro look. */
+  const publishableSlides = (list: LookbookSlide[]) => {
+    const out: LookbookSlide[] = []
+    list.forEach((raw, idx) => {
+      const slide = normalizeSlide(raw, out.length || idx)
+      if (!slide.image && slide.hotspots.length === 0) return
+      if (!slideProblem(slide)) {
+        out.push(slide)
+        return
+      }
+      const previous = savedLookbook.find((s) => s.id === raw.id)
+      if (previous) out.push(cloneSlides([previous])[0])
+    })
+    return out
+  }
+
+  const handleRemoveSlide = async (idx: number) => {
+    const removed = slides[idx]
+    if (!removed || saving || removing) return
+
+    const snapshot = cloneSlides(slides)
+    const snapshotIdx = activeSlideIdx
+    const snapshotSpot = selectedSpotId
+    const snapshotDirty = dirty
+
+    const next = slides.length <= 1 ? [createEmptySlide(0)] : slides.filter((_, i) => i !== idx)
+    const nextIdx = slides.length <= 1 ? 0 : Math.min(activeSlideIdx, next.length - 1)
+
+    setError("")
+    setDirty(true)
     setSlides(next)
     setActiveSlideIdx(nextIdx)
     setSelectedSpotId(next[nextIdx]?.hotspots[0]?.id ?? null)
+    setClickMode("add")
+
+    const removedWasPublished = savedLookbook.some((s) => s.id === removed.id)
+    if (!removedWasPublished) {
+      showNotice("Ese look todavía no estaba publicado. Quedó fuera del editor.")
+      return
+    }
+
+    setRemoving(true)
+    try {
+      const toSave = publishableSlides(next)
+      await saveLookbook(toSave)
+      const hasDraft = next.some((s) => {
+        const normalized = normalizeSlide(s, 0)
+        return Boolean(normalized.image || normalized.hotspots.length) && Boolean(slideProblem(normalized))
+      })
+      setDirty(hasDraft)
+      showNotice(
+        toSave.length === 0
+          ? "Look eliminado. Ya no aparece en la tienda."
+          : "Look eliminado. La tienda ya quedó actualizada.",
+      )
+    } catch (err) {
+      setSlides(snapshot)
+      setActiveSlideIdx(snapshotIdx)
+      setSelectedSpotId(snapshotSpot)
+      setDirty(snapshotDirty)
+      setError(msg(err))
+    } finally {
+      setRemoving(false)
+    }
   }
 
   const handleSaveAll = async () => {
     setError("")
-    // Limpiar slides completamente vacíos (sin foto y sin puntos)
     const toSave = slides
-      .filter((s) => s.image.trim() !== "" || s.hotspots.length > 0)
-      .map((s, idx) => ({
-        id: s.id || `look-${uid()}`,
-        badge: s.badge.trim() || `LOOK ${String(idx + 1).padStart(2, "0")} · COLECCIÓN`,
-        image: s.image.trim(),
-        hotspots: s.hotspots.map((h) => ({
-          id: h.id || `pt-${uid()}`,
-          x: clampPct(h.x),
-          y: clampPct(h.y),
-          label: h.label.trim() || "Prenda",
-          productId: h.productId,
-        })),
-      }))
+      .map((s, idx) => normalizeSlide(s, idx))
+      .filter((s) => s.image !== "" || s.hotspots.length > 0)
 
     for (const s of toSave) {
-      if (!s.image) {
-        setError(`El look “${s.badge}” tiene puntos pero le falta la foto.`)
-        return
-      }
-      if (s.hotspots.length === 0) {
-        setError(`Agrega al menos 1 punto sobre la foto de “${s.badge}” (o quita el look si aún no lo vas a mostrar).`)
-        return
-      }
-      const missingProduct = s.hotspots.find((h) => !h.productId || !catalog.some((p) => p.id === h.productId))
-      if (missingProduct) {
-        setError(`El punto “${missingProduct.label}” en “${s.badge}” necesita tener un producto seleccionado.`)
+      const problem = slideProblem(s)
+      if (problem) {
+        setError(problem)
         return
       }
     }
@@ -372,7 +437,7 @@ export function LookbookEditor({ onGoCatalog }: { onGoCatalog: () => void }) {
         <button
           type="button"
           onClick={handleSaveAll}
-          disabled={saving || uploading}
+          disabled={saving || uploading || removing}
           className="vs-press flex h-11 items-center justify-center gap-2 rounded-xl border-0 bg-[#2E8BFF] px-5 text-[14px] font-bold tracking-[0.03em] text-[#0B0D10] shadow-[0_8px_24px_rgba(46,139,255,0.28)] disabled:opacity-60"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -448,10 +513,11 @@ export function LookbookEditor({ onGoCatalog }: { onGoCatalog: () => void }) {
           <button
             type="button"
             onClick={() => handleRemoveSlide(activeSlideIdx)}
-            className="vs-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E5484D]/30 bg-transparent px-3 text-[12.5px] font-semibold text-[#FFB4A8] hover:bg-[#E5484D]/10"
+            disabled={saving || removing || uploading}
+            className="vs-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E5484D]/30 bg-transparent px-3 text-[12.5px] font-semibold text-[#FFB4A8] hover:bg-[#E5484D]/10 disabled:opacity-60"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            {slides.length > 1 ? "Eliminar este look" : "Limpiar look"}
+            {removing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            {removing ? "Eliminando…" : slides.length > 1 ? "Eliminar este look" : "Limpiar look"}
           </button>
         )}
       </div>
@@ -917,7 +983,7 @@ export function LookbookEditor({ onGoCatalog }: { onGoCatalog: () => void }) {
             <button
               type="button"
               onClick={handleSaveAll}
-              disabled={saving || uploading}
+              disabled={saving || uploading || removing}
               className="vs-press flex h-12 w-full items-center justify-center gap-2 rounded-xl border-0 bg-[#2E8BFF] px-6 text-[14.5px] font-bold tracking-[0.03em] text-[#0B0D10] shadow-[0_8px_24px_rgba(46,139,255,0.28)] disabled:opacity-60 sm:w-auto"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
